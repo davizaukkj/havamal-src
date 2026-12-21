@@ -1,0 +1,34 @@
+name: Gerar lista de assets
+on:
+  push:
+    branches: [main]
+    paths: ['img/**', 'sound/music/**', '.github/workflows/gerar-lista.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: gerar-lista
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Gerar assets.json
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          files = ['/' + p.as_posix() for d in ('img', 'sound/music')
+                   for p in sorted(pathlib.Path(d).glob('*')) if p.is_file()]
+          sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          pathlib.Path('assets.json').write_text(
+              json.dumps({'sha': sha, 'files': files}, ensure_ascii=False), encoding='utf-8')
+          PY
+      - name: Salvar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets.json
+          git diff --cached --quiet || git commit -m "Atualiza assets.json"
+          git pull --rebase
+          git push
